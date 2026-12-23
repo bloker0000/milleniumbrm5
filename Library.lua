@@ -773,6 +773,33 @@
             return connection 
         end
 
+        -- one pair for every slider and colorpicker, giving each its own adds up
+        do
+            local update, finish
+
+            function library:track_drag(on_move, on_release)
+                if finish then
+                    finish()
+                end
+
+                update, finish = on_move, on_release
+            end
+
+            library:connection(uis.InputChanged, function(input)
+                if update and input.UserInputType == Enum.UserInputType.MouseMovement then
+                    update(input)
+                end
+            end)
+
+            library:connection(uis.InputEnded, function(input)
+                if finish and input.UserInputType == Enum.UserInputType.MouseButton1 then
+                    local release = finish
+                    update, finish = nil, nil
+                    release()
+                end
+            end)
+        end
+
         function library:close_element(new_path) 
             local open_element = library.current_open
 
@@ -2041,13 +2068,11 @@
                 for i = 1, s_count do
                     local idx = (s_head - i) % INFO_SAMPLE_CAP + 1
                     local t = samples[idx]
-                    if not t or t < sample_cutoff then
+                    if not t or t < current_cutoff then
                         break
                     end
                     live_samples = live_samples + 1
-                    if t >= current_cutoff then
-                        fps = fps + 1
-                    end
+                    fps = fps + 1
                 end
                 info.fps_sample_count = live_samples
                 info.fps_now = fps
@@ -4000,23 +4025,15 @@
             end
 
             items[ "slider" ].MouseButton1Down:Connect(function()
-                cfg.dragging = true 
-                library:tween(items[ "value" ], {TextColor3 = rgb(255, 255, 255)}, Enum.EasingStyle.Quad, 0.2)
-            end)
-
-            library:connection(uis.InputChanged, function(input)
-                if cfg.dragging and input.UserInputType == Enum.UserInputType.MouseMovement then 
+                library:track_drag(function(input)
                     local size_x = (input.Position.X - items[ "slider" ].AbsolutePosition.X) / items[ "slider" ].AbsoluteSize.X
                     local value = ((cfg.max - cfg.min) * size_x) + cfg.min
                     cfg.set(value)
-                end
-            end)
-
-            library:connection(uis.InputEnded, function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
-                    cfg.dragging = false
+                end, function()
                     library:tween(items[ "value" ], {TextColor3 = rgb(72, 72, 73)}, Enum.EasingStyle.Quad, 0.2) 
-                end 
+                end)
+
+                library:tween(items[ "value" ], {TextColor3 = rgb(255, 255, 255)}, Enum.EasingStyle.Quad, 0.2)
             end)
 
             if cfg.seperator then 
@@ -4884,29 +4901,24 @@
                 cfg.set_visible(cfg.open)            
             end)
 
-            uis.InputChanged:Connect(function(input)
-                if (dragging_sat or dragging_hue or dragging_alpha) and input.UserInputType == Enum.UserInputType.MouseMovement then
-                    cfg.update_color() 
-                end
-            end)
-
-            library:connection(uis.InputEnded, function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
-                    dragging_sat = false
-                    dragging_hue = false
-                    dragging_alpha = false
-                end
-            end)    
+            local function stop_drag()
+                dragging_sat = false
+                dragging_hue = false
+                dragging_alpha = false
+            end
 
             items[ "alpha_gradient" ].MouseButton1Down:Connect(function()
+                library:track_drag(cfg.update_color, stop_drag)
                 dragging_alpha = true 
             end)
             
             items[ "hue_gradient" ].MouseButton1Down:Connect(function()
+                library:track_drag(cfg.update_color, stop_drag)
                 dragging_hue = true 
             end)
             
             items[ "sat" ].MouseButton1Down:Connect(function()
+                library:track_drag(cfg.update_color, stop_drag)
                 dragging_sat = true  
             end)
 
