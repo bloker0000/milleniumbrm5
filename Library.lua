@@ -729,32 +729,12 @@
             end
 
             for property_name, property in utility do
-                local stale
-
-                for index, object in property do
-                    local ok, current = pcall(function()
-                        return object[property_name]
-                    end)
-
-                    if ok and is_theme_color(current) then
-                        local set_ok = pcall(function()
+                for _, object in property do
+                    pcall(function()
+                        if is_theme_color(object[property_name]) then
                             object[property_name] = color
-                        end)
-
-                        if not set_ok then
-                            stale = stale or {}
-                            insert(stale, index)
                         end
-                    elseif not ok then
-                        stale = stale or {}
-                        insert(stale, index)
-                    end 
-                end
-
-                if stale then
-                    for i = #stale, 1, -1 do
-                        remove(property, stale[i])
-                    end
+                    end)
                 end
             end 
 
@@ -844,7 +824,7 @@
 
             -- KeyCode.Unknown stringifies as "Enum.KeyCode.None" now
             local name = typeof(key) == "EnumItem" and key.Name or tostring(key):match("([%w_]+)$")
-            return name ~= nil and name ~= "NONE" and name ~= "None" and name ~= "Unknown"
+            return name ~= nil and name ~= "NONE" and name ~= "None" and name ~= "Unknown" and name ~= "Keyboard"
         end
 
         function library:_keybind_list_key_text(key)
@@ -5386,8 +5366,11 @@
                 library._keybind_capture = cfg
 
                 cfg.binding = library:connection(uis.InputBegan, function(keycode, game_event)  
+                    local key = keycode.KeyCode ~= Enum.KeyCode.Unknown and keycode.KeyCode or keycode.UserInputType
+                    if key == Enum.UserInputType.Keyboard then return end
+
                     cfg._rebinding = true
-                    cfg.set(keycode.KeyCode ~= Enum.KeyCode.Unknown and keycode.KeyCode or keycode.UserInputType)
+                    cfg.set(key)
                     cfg._rebinding = false
                     
                     cfg.binding:Disconnect() 
