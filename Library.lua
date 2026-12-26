@@ -221,6 +221,20 @@
         return nil
     end
 
+    -- HttpGet can hang, dont wait on it forever
+    local function http_get_timed(url, limit)
+        local done, result = false, nil
+        task.spawn(function()
+            result = http_get(url)
+            done = true
+        end)
+        local deadline = os.clock() + limit
+        while not done and os.clock() < deadline do
+            task.wait()
+        end
+        return result
+    end
+
     if type(makefolder) == "function" then
         for _, path in next, library.folders do 
             pcall(makefolder, library.directory .. path)
@@ -239,7 +253,7 @@
 
             local ok, result = pcall(function()
                 if not isfile(Asset.Id) then
-                    writefile(Asset.Id, Asset.Font)
+                    writefile(Asset.Id, assert(http_get_timed(Asset.Url, 8)))
                 end
 
                 if type(delfile) == "function" and isfile(Name .. ".font") then
@@ -272,12 +286,12 @@
         
         local Medium = Register_Font("Medium", 200, "Normal", {
             Id = "Medium.ttf",
-            Font = http_get("https://github.com/bloker0000/milleniumbrm5/raw/refs/heads/main/Inter_28pt-Medium.ttf"),
+            Url = "https://github.com/bloker0000/milleniumbrm5/raw/refs/heads/main/Inter_28pt-Medium.ttf",
         })
 
         local SemiBold = Register_Font("SemiBold", 200, "Normal", {
             Id = "SemiBold.ttf",
-            Font = http_get("https://github.com/bloker0000/milleniumbrm5/raw/refs/heads/main/Inter_28pt-SemiBold.ttf"),
+            Url = "https://github.com/bloker0000/milleniumbrm5/raw/refs/heads/main/Inter_28pt-SemiBold.ttf",
         })
 
         local small = Font.fromEnum(Enum.Font.Gotham)
